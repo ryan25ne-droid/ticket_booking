@@ -1,12 +1,35 @@
+''' ticket_booking/
+├── models.py            # Seat, Event, User, Booking
+├── booking_service.py   # booking/cancelling logic, "my bookings"
+├── main.py              # demo script that tries everything
+└── README.md '''
+
+'''A virtual environment is a private folder of Python packages for one project. Without it, every pip install goes into your global Python, and different projects can end up needing conflicting versions of the same library. With it, ticket_booking gets its own clean set of packages (pytest, FastAPI, MySQL) and nothing leaks between projects '''
 from datetime import date
+from models import Event, User
+from booking_service import BookingSystem
 
-class Event:
-    def __init__(self, name, date, total_seats):
-        self.name= name
-        self.date= date
-        self.total_seats= total_seats
-        self.booked_seats= []
+system= BookingSystem()
+event= Event("Concert", date(2027, 1, 15), 10, 100)
+alice= User(1, "Alice", "alice@example.com")
+bob= User(2, "Bob", "bob@example.com")
 
+b1= system.book(alice, event, 3)
+print("Alice booked:", b1.seat.label)
 
-event = Event("Concert", date(2026, 12, 25), 10)
-print(event.name, event.date, event.total_seats)
+try:
+    system.book(bob, event, 3)          # should fail: already booked
+except ValueError as e:
+    print("Bob failed:", e)
+
+system.book(bob, event, 4)
+print("Alice's bookings:", [b.seat.label for b in system.get_user_bookings(alice)])
+print("Bob's bookings:", [b.seat.label for b in system.get_user_bookings(bob)])
+
+try:
+    system.cancel(bob, b1.id)           # should fail: not Bob's booking
+except ValueError as e:
+    print("Cancel failed:", e)
+
+system.cancel(alice, b1.id)
+print("Available:", [s.label for s in event.get_available_seats()])
