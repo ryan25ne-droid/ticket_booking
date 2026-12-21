@@ -4,7 +4,9 @@
 ├── main.py              # demo script that tries everything
 └── README.md '''
 
-'''A virtual environment is a private folder of Python packages for one project. Without it, every pip install goes into your global Python, and different projects can end up needing conflicting versions of the same library. With it, ticket_booking gets its own clean set of packages (pytest, FastAPI, MySQL) and nothing leaks between projects '''
+'''Virtual environment- A private folder of Python packages for one project. Without it, every pip install goes into your global Python, and different projects can end up needing conflicting versions of the same library. With it, ticket_booking gets its own set of packages (pytest, MYSQL, FastAPI) and nothing leaks between projects '''
+
+
 from datetime import date
 from models import Event, User
 from booking_service import BookingSystem
@@ -33,3 +35,7 @@ except ValueError as e:
 
 system.cancel(alice, b1.id)
 print("Available:", [s.label for s in event.get_available_seats()])
+
+# To run FastAPI, uvicorn api:app --reload. To stop the server press CTRL+ C.
+
+# To open venv, use venv\Scripts\activate in terminal. to close type deactivate

@@ -8,6 +8,7 @@ class Seat:
         self.price= price
         self.is_booked= False   # initially no seat is booked
 
+
 class Event:
     def __init__(self, name, event_date, total_seats, price):
         self.name= name
@@ -24,7 +25,6 @@ class Event:
             
         raise ValueError(f"Seat {seat_id} does not exist")
 
-
     def _validate_seat(self, seat_id):
         if self.event_date< date.today():
             raise ValueError("This event has already taken place")
@@ -33,7 +33,6 @@ class Event:
 
     def get_available_seats(self):
         return [seat for seat in self.seats if not seat.is_booked]
-        
 
     def book_seat(self, seat_id):
         seat= self._validate_seat(seat_id)
@@ -48,10 +47,11 @@ class Event:
         seat= self._validate_seat(seat_id)
 
         if not seat.is_booked:
-            raise ValueError(f"Seat {seat_id} hasn't been booked previously")
+            raise ValueError(f"Seat {seat_id} hasn't been booked yet")
 
         seat.is_booked= False
         return "Seat cancelled successfully"
+
 
 class User:
     def __init__(self, id, name, email):
@@ -62,7 +62,7 @@ class User:
 
 class Booking:
     def __init__(self, id, user, event, seat):
-        self.id= id
+        self.id= id  #id of boking is separate from user
         self.user= user
         self.event= event
         self.seat= seat
