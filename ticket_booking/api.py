@@ -69,55 +69,121 @@ def get_seats(event_id: int):
 
 @app.get("/users/{user_id}/bookings")
 def my_bookings(user_id: int):
-    if user_id not in users:
-        raise HTTPException(status_code= 404, detail= "User not found")
-
-    bookings = booking_system.get_user_bookings(users[user_id])
-    return [
-        {
-            "booking_id": b.id,
-            "event": b.event.name,
-            "date": b.event.event_date,
-            "seat": b.seat.label,
-        }
-        for b in bookings
-    ]
-
-@app.post("/bookings", status_code= 201)
-def create_booking(request: BookingRequest):   # request: BookingRequest tells FastAPI to read the JSON body and build that object.
-    if request.user_id not in users:
-        raise HTTPException(status_code= 404, detail= "User not found")
-    if request.event_id not in events:
-        raise HTTPException(status_code=404, detail="Event not found")
-    
-    user= users[request.user_id]
-    event = events[request.event_id]
-
-# try/except catches ValueError and turns it into an HTTP error
+    conn = get_connection()
     try:
-        booking = booking_system.book(user, event, request.user_id)
-    except ValueError as e:
-        raise HTTPException(status_code= 409, detail= str(e))
-    
-    return [{
-        "booking_id": booking.id, "event": event.name, "seat": booking.seat.label, "price": booking.seat.price,
-    }]
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM users WHERE id = %s", (user_id,))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="User not found")
+
+            cur.execute(
+                "SELECT b.id AS booking_id, e.name AS event, e.event_date AS date, "
+                "       s.label AS seat, s.price, b.booked_at "
+                "FROM bookings b "
+                "JOIN seats s ON b.seat_id = s.id "
+                "JOIN events e ON s.event_id = e.id "
+                "WHERE b.user_id = %s AND b.is_cancelled = FALSE",
+                (user_id,),
+            )
+            return cur.fetchall()
+    finally:
+        conn.close()
+
+# This deals with concurrency problem, so most important part of the project
+
+@app.post("/bookings", status_code=201)
+def create_booking(request: BookingRequest):
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM users WHERE id = %s", (request.user_id,))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="User not found")
+
+            cur.execute("SELECT name, event_date FROM events WHERE id = %s",
+                        (request.event_id,))
+            event = cur.fetchone()
+            if event is None:
+                raise HTTPException(status_code=404, detail="Event not found")
+            if event["event_date"] < date.today():
+                raise HTTPException(status_code=400, detail="Event has already taken place")
+
+# Lock this seat row until we commit or roll back using FOR UPDATE
+            cur.execute(
+                "SELECT id, label, price, is_booked FROM seats "
+                "WHERE id = %s AND event_id = %s FOR UPDATE",
+                (request.seat_id, request.event_id),
+            )
+            seat = cur.fetchone()
+            if seat is None:
+                raise HTTPException(status_code=404, detail="Seat not found")
+            if seat["is_booked"]:
+                raise HTTPException(status_code=409, detail="Seat is already booked")
+
+            cur.execute("UPDATE seats SET is_booked = TRUE WHERE id = %s", (seat["id"],))
+            cur.execute(
+                "INSERT INTO bookings (user_id, seat_id) VALUES (%s, %s)",
+                (request.user_id, seat["id"]),
+            )
+            booking_id = cur.lastrowid
+
+        conn.commit()
+        return {
+            "booking_id": booking_id,
+            "event": event["name"],
+            "seat": seat["label"],
+            "price": seat["price"],
+        }
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 @app.delete("/bookings/{booking_id}")
 def cancel_booking(booking_id: int, user_id: int):
-    if user_id not in users:
-        raise HTTPException(status_code= 404, detail= "User not found")
-    # if booking_id not in booking_system(user_id).bookings:
-    #     raise HTTPException(status_code= 404, detail= "Booking not found")
-# Not needed cause cancel already checks validity of booking
-    user= users[user_id]
-
+    conn = get_connection()
     try:
-        booking_system.cancel(user, booking_id)
-    except ValueError as e:
-        raise HTTPException(status_code= 409, detail= str(e))
+        with conn.cursor() as cur:
+            # 1. Lock the booking row
+            cur.execute(
+                "SELECT id, user_id, seat_id, is_cancelled FROM bookings "
+                "WHERE id = %s FOR UPDATE",
+                (booking_id,),
+            )
+            booking = cur.fetchone()
+            if booking is None:
+                raise HTTPException(status_code=404, detail="Booking not found")
+            if booking["user_id"] != user_id:
+                raise HTTPException(status_code=403, detail="You can only cancel your own bookings")
+            if booking["is_cancelled"]:
+                raise HTTPException(status_code=409, detail="Booking is already cancelled")
 
-    return {"message": "Booking cancelled"}
+            # 2. Lock the seat row
+            cur.execute(
+                "SELECT id, event_id FROM seats WHERE id = %s FOR UPDATE",
+                (booking["seat_id"],),
+            )
+            seat = cur.fetchone()
+
+            # 3. Cancellation only allowed before the event date
+            cur.execute("SELECT event_date FROM events WHERE id = %s", (seat["event_id"],))
+            event = cur.fetchone()
+            if event["event_date"] < date.today():
+                raise HTTPException(status_code=400, detail="Event has already taken place")
+
+            # 4. Change both rows, then commit together
+            cur.execute("UPDATE bookings SET is_cancelled = TRUE WHERE id = %s", (booking_id,))
+            cur.execute("UPDATE seats SET is_booked = FALSE WHERE id = %s", (seat["id"],))
+
+        conn.commit()
+        return {"message": "Booking cancelled"}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
 
     # 1. 404 if user_id not in users
     # 2. try: booking_system.cancel(user, booking_id)

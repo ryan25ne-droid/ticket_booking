@@ -1,5 +1,6 @@
 venv/
 __pycache__/
 .pytest_cache/
-python_basics.py
+project_basics.py
 old_api.py
+test_api.py

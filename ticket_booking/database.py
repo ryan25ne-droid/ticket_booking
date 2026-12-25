@@ -6,6 +6,6 @@ def get_connection():
         host="localhost",
         user="root",
         password=os.environ["DB_PASSWORD"],
-        database="ticket_booking",
+        database=os.environ.get("DB_NAME", "ticket_booking"),
         cursorclass=pymysql.cursors.DictCursor,
     )
