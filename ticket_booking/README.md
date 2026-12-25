@@ -39,5 +39,29 @@ Payments, refunds, frontend, admin dashboard
 4) FastAPI
 
 # How to run
-As this project develops, I will add all that here
+
+1. Clone the repo and create a virtual environment:
+   python -m venv venv
+   venv\Scripts\activate
+   pip install -r requirements.txt
+
+2. Create the database:
+   mysql -u root -p < schema.sql
+   mysql -u root -p < seed.sql
+
+3. Set your MySQL password and start the server:
+   set DB_PASSWORD=your_password
+   uvicorn api:app --reload
+
+4. Open http://127.0.0.1:8000/docs to try the API.
+
+# Running tests
+pytest
+
+# Project structure
+- models.py: Seat, Event, User, Booking classes
+- booking_service.py: booking and cancellation logic
+- api.py: FastAPI endpoints
+- database.py: MySQL connection
+- schema.sql / seed.sql: database tables and sample data
 

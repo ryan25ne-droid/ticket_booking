@@ -36,10 +36,3 @@ except ValueError as e:
 system.cancel(alice, b1.id)
 print("Available:", [s.label for s in event.get_available_seats()])
 
-# To run FastAPI, uvicorn api:app --reload. To stop the server press CTRL+ C.
-
-# To open venv, use venv\Scripts\activate in terminal. to close type deactivate
-''' An endpoint is just a normal Python function with one line above it:
-@app.get("/")   # this line says: "when someone visits /, run this"
-def home():
-    return {"message": "Ticket booking API is running"}'''

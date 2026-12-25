@@ -1,6 +1,7 @@
 # To run FastAPI, uvicorn api:app --reload. To stop the server press CTRL+ C.
 
 # To open venv, use venv\Scripts\activate in terminal. to close type deactivate
+# if you want to move into a particular folder, type cd folder_name. if you want to move one directory up, type cd..
 
 ''' A path parameter is a variable embedded directly in a URL that allows you to pass information to an API. Like in our API we have @app.get("/events/{event_id}/seats"). Here, {event_id} is a path parameter.
 Suppose someone visits: http://127.0.0.1:8000/events/2/seats. FastAPI automatically:
@@ -48,3 +49,20 @@ HTTP Codes
 
 '''
 # pytest -v is used to run test_api.py which is used to test the api endpoints
+
+'''
+schema.sql is the same SQL we ran in Workbench, saved in this project so it's tracked by Git.
+
+Uses-
+1) Anyone can recreate the database. Someone who clones your GitHub repo gets only your code, not the tables sitting on your laptop. Without the file, your project can't run on any other machine, including an interviewer's.
+
+2) It's a backup. If we delete the database, break a table, or reinstall MySQL, we can rebuild it in seconds.
+
+3) It's a design history. When we change a table later (for example adding a password_hash column), the change shows up in Git commits
+
+4) Docker needs it. In the Docker phase, MySQL will be created from scratch inside a container, and this file is what sets it up
+'''
+
+# TO rebuild the database using the files, do
+# mysql -u root -p < schema.sql       for the tables and the scheam
+# mysql -u root -p your_database_name < seed.sql         for the data inserted in the tables

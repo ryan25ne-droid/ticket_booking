@@ -4,8 +4,10 @@ from pydantic import BaseModel
 from models import Event
 from models import Event, User
 from booking_service import BookingSystem
+from database import get_connection
 
 app= FastAPI()
+booking_system = BookingSystem()
 
 events={
     1: Event("Concert", date(2027, 1, 15), 10, 100),
@@ -16,8 +18,6 @@ users= {
     2: User(2, "Ravi", "ravi@example.com"),
 }
 
-booking_system = BookingSystem()   # created once so it remembers all bookings. BookingSystem in the class and booking_system is an instance
-
 class BookingRequest(BaseModel):
     user_id: int
     event_id: int
@@ -25,10 +25,8 @@ class BookingRequest(BaseModel):
 # If someone sends text instead of a number, or leaves a field out, FastAPI rejects the request automatically with a 422 error
 
 @app.get("/")
-@app.get("/")
 def home():
     return {"message": "Ticket booking API is running"}
-
 
 @app.get("/users")    
 def list_users():
@@ -37,24 +35,37 @@ def list_users():
         for u in users.values()  # unpacking key, value pairs
     ]
 
-@app.get("/events")    
+@app.get("/events")
 def list_events():
-    return [
-        {"id": event_id, "name": e.name, "date": e.event_date}
-        for event_id, e in events.items()
-    ]
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, name, event_date FROM events")
+            return cur.fetchall()
+    finally:
+        conn.close()
+# The try/finally guarantees the connection is closed even if something fails
 
-@app.get("/events/{event_id}/seats")   # event_id is a path parameter]
+@app.get("/events/{event_id}/seats")
 def get_seats(event_id: int):
-    if event_id not in events:
-        raise HTTPException(status_code=404, detail="Event not found")
-    event= events[event_id]
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM events WHERE id = %s", (event_id,))
+            if cur.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Event not found")
 
-    available= event.get_available_seats()
-    return [
-        {"id": seat.id, "label": seat.label, "price": seat.price}
-        for seat in available
-    ]
+            cur.execute(
+                "SELECT id, label, price FROM seats "
+                "WHERE event_id = %s AND is_booked = FALSE",
+                (event_id,),
+            )
+            return cur.fetchall()
+    finally:
+        conn.close()
+
+''' 1) %s with a tuple (event_id,). You hand the value to the database separately from the SQL text. Never build the query with an f-string like f"... WHERE id = {event_id}", because that opens the door to SQL injection, one of the most common security bugs. The trailing comma in (event_id,) is required, since it's what makes it a tuple.
+2) The 404 check runs first. Without it, a missing event would return an empty list, which looks the same as "event exists but is sold out '''
 
 @app.get("/users/{user_id}/bookings")
 def my_bookings(user_id: int):
