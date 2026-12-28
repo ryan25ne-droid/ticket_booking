@@ -32,3 +32,6 @@ CREATE TABLE bookings (
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (seat_id) REFERENCES seats(id)
 );
+
+ALTER TABLE users
+ADD COLUMN password_hash VARCHAR(255) NOT NULL DEFAULT '';

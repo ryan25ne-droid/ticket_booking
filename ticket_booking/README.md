@@ -39,7 +39,6 @@ Payments, refunds, frontend, admin dashboard
 4) FastAPI
 
 # How to run
-
 1. Clone the repo and create a virtual environment:
    python -m venv venv
    venv\Scripts\activate

@@ -1,12 +1,3 @@
-''' ticket_booking/
-├── models.py            # Seat, Event, User, Booking
-├── booking_service.py   # booking/cancelling logic, "my bookings"
-├── main.py              # demo script that tries everything
-└── README.md '''
-
-'''Virtual environment- A private folder of Python packages for one project. Without it, every pip install goes into your global Python, and different projects can end up needing conflicting versions of the same library. With it, ticket_booking gets its own set of packages (pytest, MYSQL, FastAPI) and nothing leaks between projects '''
-
-
 from datetime import date
 from models import Event, User
 from booking_service import BookingSystem

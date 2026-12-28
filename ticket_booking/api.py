@@ -1,60 +1,22 @@
 from datetime import date
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel
+
 from database import get_connection
-import pymysql
-from pydantic import BaseModel, EmailStr, Field
-from pwdlib import PasswordHash
+import authentication as auth
 
-password_hasher = PasswordHash.recommended()        
+from authentication import get_current_user
+
 app = FastAPI()
-
-class RegisterRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
-
-@app.post("/register", status_code=201)
-def register(request: RegisterRequest):
-    hashed = password_hasher.hash(request.password)
-
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO users (name, email, password_hash) VALUES (%s, %s, %s)",
-                (request.name, request.email, hashed))
-            user_id = cur.lastrowid
-        conn.commit()
-        return {"id": user_id, "name": request.name, "email": request.email}
-    except pymysql.err.IntegrityError:
-        conn.rollback()
-        raise HTTPException(status_code=409, detail="Email already registered")
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
+app.include_router(auth.router)
 
 class BookingRequest(BaseModel):
-    user_id: int
     event_id: int
     seat_id: int
-# If someone sends text instead of a number, or leaves a field out, FastAPI rejects the request automatically with a 422 error
 
 @app.get("/")
 def home():
     return {"message": "Ticket booking API is running"}
-
-@app.get("/users")    
-def list_users():
-    conn = get_connection()
-    try:
-        with conn.cursor() as cur:
-            cur.execute("SELECT id, username FROM users")
-            return cur.fetchall()
-    finally:
-        conn.close()
 
 @app.get("/events")
 def list_events():
@@ -111,11 +73,11 @@ def my_bookings(user_id: int):
 # This deals with concurrency problem, so most important part of the project
 
 @app.post("/bookings", status_code=201)
-def create_booking(request: BookingRequest):
+def create_booking(request: BookingRequest, user_id: int = Depends(get_current_user)):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT id FROM users WHERE id = %s", (request.user_id,))
+            cur.execute("SELECT id FROM users WHERE id = %s", (user_id,))
             if cur.fetchone() is None:
                 raise HTTPException(status_code=404, detail="User not found")
 

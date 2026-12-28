@@ -62,7 +62,7 @@ class User:
 
 class Booking:
     def __init__(self, id, user, event, seat):
-        self.id= id  #id of boking is separate from user
+        self.id= id  #id of booking is separate from user
         self.user= user
         self.event= event
         self.seat= seat
