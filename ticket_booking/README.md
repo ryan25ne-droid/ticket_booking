@@ -26,7 +26,6 @@ To build a ticket booking system where the users can see a list of events, see w
 
 # Main principles-
 1) Concurrency (can be implemented using Test and Set or Peterson Solution?)
-
 2) Implementation of ACID properties in DBMS
 
 # Out of scope (for now)
@@ -64,3 +63,59 @@ pytest
 - database.py: MySQL connection
 - schema.sql / seed.sql: database tables and sample data
 
+# Ticket Booking API
+
+A REST API backend for browsing events and booking seats, built to guarantee
+that two users can never book the same seat, even under concurrent requests.
+
+**Stack:** Python, FastAPI, MySQL (PyMySQL, raw SQL), JWT auth, pytest
+
+## Features
+- Register and log in (Argon2-hashed passwords, JWT access tokens)
+- Browse events and available seats (public)
+- Book and cancel seats, view your own bookings (authenticated)
+- Ownership checks: you can only cancel your own bookings
+
+## How double-booking is prevented
+Booking runs inside a transaction. The seat row is read with
+`SELECT ... FOR UPDATE`, which takes an exclusive row lock until commit.
+Concurrent requests for the same seat queue up, see the committed result,
+and receive `409 Conflict`. Different seats are different rows, so they
+don't block each other. The seat update and booking insert commit atomically.
+
+## Database design
+users, events, seats, bookings. [Add a small diagram or table list.]
+- A booking links a user to a seat; the seat knows its event.
+- Cancelled bookings are kept (`is_cancelled`) for history.
+- `UNIQUE (event_id, label)` and foreign keys enforce consistency.
+
+## API overview
+| Method | Endpoint | Auth | Description |
+|---|---|---|---|
+| POST | /register | No | Create account |
+| POST | /login | No | Get access token |
+| GET | /events | No | List events |
+| GET | /events/{id}/seats | No | Available seats |
+| POST | /bookings | Yes | Book a seat |
+| DELETE | /bookings/{id} | Yes | Cancel your booking |
+| GET | /users/me/bookings | Yes | Your bookings |
+
+## Run it locally
+1. `git clone ...` and `cd ticket_booking`
+2. `python -m venv venv` then `venv\Scripts\activate`
+3. `pip install -r requirements.txt`
+4. Create the database: run `schema.sql`, then `seed.sql` in MySQL
+5. Set environment variables (see `.env.example`): `DB_PASSWORD`, `SECRET_KEY`
+6. `uvicorn api:app --reload`, then open http://127.0.0.1:8000/docs
+
+## Tests
+`pytest` runs the API tests against a separate test database.
+[Add after the concurrency test: "A 20-thread test verifies exactly one
+booking succeeds and 19 get 409."]
+
+## Limitations and next steps
+- Books one seat per request
+- No roles (no admin); events and seats are inserted via SQL
+- No payments or refunds
+- Access tokens expire after 30 minutes, with no refresh tokens
+- Docker setup planned
