@@ -4,7 +4,6 @@ from pydantic import BaseModel
 
 from database import get_connection
 import authentication as auth
-
 from authentication import get_current_user
 
 app = FastAPI()
@@ -50,14 +49,12 @@ def get_seats(event_id: int):
 2) The 404 check runs first. Without it, a missing event would return an empty list, which looks the same as "event exists but is sold out 
 '''
 
-@app.get("/users/{user_id}/bookings")
-def my_bookings(user_id: int):
+@app.get("/users/me/bookings")
+def my_bookings(user_id: int= Depends(get_current_user)):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT id FROM users WHERE id = %s", (user_id,))
-            if cur.fetchone() is None:
-                raise HTTPException(status_code=404, detail="User not found")
+# Since user is authenticated by get_current_user, no need to check validity of user again
 
             cur.execute("SELECT b.id AS booking_id, e.name AS event, e.event_date AS date, "
                 "s.label AS seat, s.price, b.booked_at "
@@ -73,7 +70,7 @@ def my_bookings(user_id: int):
 # This deals with concurrency problem, so most important part of the project
 
 @app.post("/bookings", status_code=201)
-def create_booking(request: BookingRequest, user_id: int = Depends(get_current_user)):
+def create_booking(request: BookingRequest, user_id: int= Depends(get_current_user)):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
@@ -99,7 +96,7 @@ def create_booking(request: BookingRequest, user_id: int = Depends(get_current_u
 
             cur.execute("UPDATE seats SET is_booked = TRUE WHERE id = %s", (seat["id"],))
             cur.execute( "INSERT INTO bookings (user_id, seat_id) VALUES (%s, %s)",
- (request.user_id, seat["id"]))
+ (user_id, seat["id"]))
             booking_id = cur.lastrowid
 
         conn.commit()
@@ -112,7 +109,7 @@ def create_booking(request: BookingRequest, user_id: int = Depends(get_current_u
         conn.close()
 
 @app.delete("/bookings/{booking_id}")
-def cancel_booking(booking_id: int, user_id: int):
+def cancel_booking(booking_id: int, user_id: int= Depends(get_current_user)):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
