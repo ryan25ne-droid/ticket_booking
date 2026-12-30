@@ -43,6 +43,20 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> int:
     except (InvalidTokenError, KeyError, ValueError):
         raise credentials_error
 
+
+def require_admin(user_id: int = Depends(get_current_user)) -> int:
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT role FROM users WHERE id = %s", (user_id,))
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    if row is None or row["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user_id
+
+
 @router.post("/register", status_code=201)
 def register(request: RegisterRequest):
     hashed = password_hasher.hash(request.password)
