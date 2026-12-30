@@ -13,6 +13,19 @@ from fastapi.testclient import TestClient
 from database import get_connection
 from api import app
 
+import uuid
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+@pytest.fixture
+def user_token(client):
+    email = f"user_{uuid.uuid4().hex[:6]}@example.com"
+    client.post("/register", json={"name": "Normal", "email": email, "password": "secret1234"})
+    resp = client.post("/login", data={"username": email, "password": "secret1234"})
+    return resp.json()["access_token"]
+
 @pytest.fixture(autouse=True)
 def clean_db():
     conn = get_connection()
@@ -39,7 +52,16 @@ def clean_db():
     conn.commit()
     conn.close()
 
-
 @pytest.fixture
-def client():
-    return TestClient(app)
+def admin_token(client):
+    email = f"admin_{uuid.uuid4().hex[:6]}@example.com"
+    client.post("/register", json={"name": "Admin", "email": email, "password": "secret1234"})
+    conn = get_connection()   # must point at the TEST database
+    try:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE users SET role='admin' WHERE email=%s", (email,))
+        conn.commit()
+    finally:
+        conn.close()
+    resp = client.post("/login", data={"username": email, "password": "secret1234"})
+    return resp.json()["access_token"]
