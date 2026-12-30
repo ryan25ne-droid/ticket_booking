@@ -35,3 +35,6 @@ CREATE TABLE bookings (
 
 ALTER TABLE users
 ADD COLUMN password_hash VARCHAR(255) NOT NULL DEFAULT '';
+
+ALTER TABLE users ADD COLUMN role ENUM('user','admin') NOT NULL DEFAULT 'user';
+UPDATE users SET role = 'admin' WHERE email = 'your_email@example.com';
